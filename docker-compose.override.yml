@@ -1,0 +1,16 @@
+version: '3.9'
+
+services:
+  postgres:
+    # Port 5432 is likely used by local Postgres, removing mapping to avoid conflict.
+    # The backend will still connect internally via the Docker network.
+    expose:
+      - "5432"
+
+  backend:
+    ports:
+      - "8085:8000"
+
+  ai_service:
+    ports:
+      - "8001:8001"

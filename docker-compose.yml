@@ -1,0 +1,87 @@
+version: '3.9'
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: bank_ai_postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bankuser}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-bankpass}
+      POSTGRES_DB: ${POSTGRES_DB:-bank_ai_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - bank_ai_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bankuser -d bank_ai_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: bank_ai_redis
+    networks:
+      - bank_ai_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: bank_ai_backend
+    networks:
+      - bank_ai_network
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-bankuser}:${POSTGRES_PASSWORD:-bankpass}@postgres:5432/${POSTGRES_DB:-bank_ai_db}
+      REDIS_URL: redis://redis:6379
+      SECRET_KEY: ${SECRET_KEY:-supersecretkey123}
+      AI_SERVICE_URL: http://ai_service:8001
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+
+  ai_service:
+    build:
+      context: ./ai_service
+      dockerfile: Dockerfile
+    container_name: bank_ai_ai_service
+    networks:
+      - bank_ai_network
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-bankuser}:${POSTGRES_PASSWORD:-bankpass}@postgres:5432/${POSTGRES_DB:-bank_ai_db}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./ai_service:/app
+      - ./documents:/app/documents
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: bank_ai_frontend
+    networks:
+      - bank_ai_network
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+      - ai_service
+
+volumes:
+  postgres_data:
+
+networks:
+  bank_ai_network:
+    driver: bridge
