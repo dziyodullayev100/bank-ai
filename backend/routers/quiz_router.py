@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 import httpx, os
+from datetime import datetime
 
 from database import get_db
 from models import User, Quiz, QuizAttempt, Progress
-from auth import oauth2_scheme, get_current_user
+from auth import get_current_user
 from schemas import QuizResult
 
 router = APIRouter(prefix="/quiz", tags=["Quiz"])
@@ -12,23 +13,16 @@ AI_SERVICE_URL = os.getenv("AI_SERVICE_URL", "http://localhost:8001")
 
 
 @router.get("/generate/{module_id}")
-async def get_quiz(module_id: int, token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
-    employee_id = get_current_user(token)
-    user = db.query(User).filter(User.employee_id == employee_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi")
-
-    # Progressni tekshirish
+async def get_quiz(module_id: int, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    user = current_user
     prog = db.query(Progress).filter(Progress.user_id == user.id, Progress.module_id == module_id).first()
     if not prog or prog.status == "locked":
         raise HTTPException(status_code=403, detail="Bu modul hali qulflangan")
 
-    # DB da saqlangan savollarni qaytarish (yoki AI dan yangi yaratish)
     existing = db.query(Quiz).filter(Quiz.module_id == module_id).limit(10).all()
     if existing:
         return {"questions": [{"id": q.id, "question": q.question, "options": q.options, "difficulty": q.difficulty} for q in existing]}
 
-    # AI dan yangi savollar yaratish
     from models import Module
     module = db.query(Module).filter(Module.id == module_id).first()
     if not module:
@@ -43,7 +37,6 @@ async def get_quiz(module_id: int, token: str = Depends(oauth2_scheme), db: Sess
     except Exception as e:
         raise HTTPException(status_code=503, detail=f"AI quiz xizmati ishlamayapti: {str(e)}")
 
-    # Savollarni DB ga saqlash
     for q in questions:
         quiz = Quiz(
             module_id=module_id,
@@ -60,12 +53,8 @@ async def get_quiz(module_id: int, token: str = Depends(oauth2_scheme), db: Sess
 
 
 @router.post("/submit/{module_id}", response_model=QuizResult)
-async def submit_quiz(module_id: int, payload: dict, token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
-    employee_id = get_current_user(token)
-    user = db.query(User).filter(User.employee_id == employee_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi")
-
+async def submit_quiz(module_id: int, payload: dict, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    user = current_user
     answers: dict = payload.get("answers", {})
     quizzes = db.query(Quiz).filter(Quiz.module_id == module_id).all()
     if not quizzes:
@@ -104,7 +93,6 @@ async def submit_quiz(module_id: int, payload: dict, token: str = Depends(oauth2
         if prog:
             prog.status = "completed"
             prog.completion_percentage = 100.0
-            from datetime import datetime
             prog.completed_at = datetime.utcnow()
     db.commit()
 

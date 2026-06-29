@@ -4,7 +4,7 @@ import os
 
 from jose import JWTError, jwt
 from passlib.context import CryptContext
-from fastapi import Depends, HTTPException, status, Cookie
+from fastapi import Depends, HTTPException, status, Cookie, Request
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from dotenv import load_dotenv
@@ -42,15 +42,25 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -
 from database import get_db
 
 def get_current_user(
-    access_token: Optional[str] = Cookie(None),
-    db: Session = Depends(get_db)
+    request: "Request",
+    db: Session = Depends(get_db),
 ) -> User:
-    """Tokenni HTTP-only cookie'dan oladi va user'ni DB'dan tekshiradi."""
+    """Tokenni HTTP-only Cookie yoki Authorization headerdan oladi va user'ni DB'dan tekshiradi."""
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Token yaroqsiz yoki muddati tugagan",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+    # 1. Cookie'dan olishga harakat qilish
+    access_token = request.cookies.get("access_token")
+
+    # 2. Authorization headerdan olishga harakat qilish (Bearer token)
+    if not access_token:
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            access_token = auth_header.split(" ", 1)[1]
+
     if not access_token:
         raise credentials_exception
 
@@ -65,12 +75,13 @@ def get_current_user(
     user = db.query(User).filter(User.employee_id == employee_id).first()
     if not user:
         raise credentials_exception
-    
+
     # KRITIK: Bloklangan foydalanuvchi tokeniga qaramay rad etiladi
     if not user.is_active:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Hisobingiz bloklangan. Administratorga murojaat qiling.",
         )
-    
+
     return user
+

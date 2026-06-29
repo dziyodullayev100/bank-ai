@@ -5,7 +5,7 @@ import os
 
 from database import get_db
 from models import User, Assessment, Progress, Module
-from auth import oauth2_scheme, get_current_user
+from auth import get_current_user
 from schemas import AssessmentResult
 
 router = APIRouter(prefix="/assessment", tags=["Assessment"])
@@ -37,15 +37,14 @@ def get_assessment_questions():
 
 
 @router.post("/submit", response_model=AssessmentResult)
-async def submit_assessment(payload: dict, token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
-    employee_id = get_current_user(token)
-    user = db.query(User).filter(User.employee_id == employee_id).first()
-    if not user:
-        raise HTTPException(status_code=404, detail="Foydalanuvchi topilmadi")
-
+async def submit_assessment(
+    payload: dict,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    user = current_user
     answers: dict = payload.get("answers", {})
 
-    # Scoring
     correct = {
         "kyc_1": "B", "kyc_2": "B",
         "aml_1": "B", "aml_2": "C",
@@ -68,10 +67,8 @@ async def submit_assessment(payload: dict, token: str = Depends(oauth2_scheme), 
 
     overall = sum(scores.values()) / len(scores)
 
-    # Modullarni yomondan yaxshiga tartiblash
     all_modules = db.query(Module).filter(Module.is_active == True).order_by(Module.order_index).all()
 
-    # Learning path: past scoreli modullarni birinchi qo'y
     score_to_cat = {
         "kyc": "KYC",
         "aml": "AML",
@@ -88,7 +85,6 @@ async def submit_assessment(payload: dict, token: str = Depends(oauth2_scheme), 
     for i, m in enumerate(modules_sorted, 1):
         daily_plan.append({"day": i, "module_id": m.id, "module_title": m.title_uz or m.title, "duration_minutes": m.duration_minutes})
 
-    # DB ga saqlash
     from models import Assessment as AssessmentModel
     existing = db.query(AssessmentModel).filter(AssessmentModel.user_id == user.id).first()
     if existing:
@@ -116,7 +112,6 @@ async def submit_assessment(payload: dict, token: str = Depends(oauth2_scheme), 
         )
         db.add(assessment)
 
-    # Progress unlocking
     for i, module_id in enumerate(learning_path):
         existing_prog = db.query(Progress).filter(Progress.user_id == user.id, Progress.module_id == module_id).first()
         if not existing_prog:
