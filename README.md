@@ -55,4 +55,4 @@ Birinchi marotaba kirish uchun (admin sifatida):
 4. `documents/` — Bank ichki hujjatlari (AI o'rganishi uchun).
 
 ---
-© 2024 Bank AI Onboarding Project. Barcha huquqlar himoyalangan.
+© 2026 Bank AI Onboarding Project. Barcha huquqlar himoyalangan.
