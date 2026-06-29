@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 import {
   Users, Plus, RefreshCw, Power, PowerOff,
   ShieldCheck, AlertCircle, Copy, Check,
-  LayoutDashboard, FileText, Shuffle
+  LayoutDashboard, FileText, Shuffle, Settings, Bell, Shield, Key
 } from 'lucide-react'
 import api from '../services/api.js'
 
@@ -31,6 +32,16 @@ function StatCard({ icon, label, value, color = 'var(--primary)' }) {
 }
 
 export default function UserManagement() {
+  const location = useLocation()
+  // Determine active view from URL
+  const view = location.pathname.includes('audit')
+    ? 'audit'
+    : location.pathname.includes('employees')
+      ? 'employees'
+      : location.pathname.includes('settings')
+        ? 'settings'
+        : 'home'
+
   const [users, setUsers]  = useState([])
   const [auditLogs, setAuditLogs] = useState([])
   const [loading, setLoading] = useState(true)
@@ -137,155 +148,235 @@ export default function UserManagement() {
     return { icon: 'ℹ️', bg: 'rgba(37,99,235,0.10)' }
   }
 
+  // ─── View-specific page titles/subtitles ──────────────────────────────────
+  const pageInfo = {
+    home:      { title: 'Boshqaruv Paneli',   sub: "Xodimlar ma'lumotlari va tizim faolligi" },
+    employees: { title: 'Xodimlar',            sub: 'Barcha xodimlar ro\'yxati va boshqaruvi' },
+    audit:     { title: 'Audit Jurnali',       sub: 'Tizimdagi barcha xavfsizlik hodisalari' },
+    settings:  { title: 'Sozlamalar',          sub: 'Admin panel konfiguratsiyasi' },
+  }
+  const { title: pageTitle, sub: pageSub } = pageInfo[view]
+
+  // ─── Reusable blocks ───────────────────────────────────────────────────────
+  const StatsBlock = () => (
+    <div className="grid-4" style={{ marginBottom: 28 }}>
+      <StatCard icon={<Users size={18} />} label="Jami Xodimlar" value={total} />
+      <StatCard icon={<LayoutDashboard size={18} />} label="Faol Xodimlar" value={active} color="var(--success)" />
+      <StatCard icon={<PowerOff size={18} />} label="Bloklangan" value={blocked} color="var(--danger)" />
+      <StatCard icon={<FileText size={18} />} label="Kirish Kutilmoqda" value={pending} color="var(--warning)" />
+    </div>
+  )
+
+  const EmployeesBlock = () => (
+    <div className="glass" style={{ padding: 0, overflow: 'hidden', marginBottom: 28 }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
+        <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--on-surface)' }}>Xodimlar Ro'yxati</h2>
+        <div className="chip-group">
+          {[
+            { key: 'all',     label: 'Hammasi' },
+            { key: 'active',  label: 'Faol' },
+            { key: 'blocked', label: 'Bloklangan' },
+            { key: 'pending', label: 'Kirish Kutilmoqda' },
+          ].map(f => (
+            <button key={f.key} className={`chip ${filter === f.key ? 'active' : ''}`} onClick={() => setFilter(f.key)}>
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {loading ? (
+        <div style={{ padding: 40, textAlign: 'center' }}><span className="loader" /></div>
+      ) : (
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Xodim ID</th>
+              <th>Ism Familiya</th>
+              <th>Lavozim</th>
+              <th>Holat</th>
+              <th>Qo'shilgan Sana</th>
+              <th>Amallar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map(u => {
+              const initials = (u.full_name || 'X').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
+              return (
+                <tr key={u.id}>
+                  <td><span className="emp-id">{u.employee_id}</span></td>
+                  <td>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div className="avatar" style={{ width: 30, height: 30, fontSize: 11 }}>{initials}</div>
+                      <span style={{ fontWeight: 500, color: 'var(--on-surface)' }}>{u.full_name}</span>
+                    </div>
+                  </td>
+                  <td>{u.department || '—'}</td>
+                  <td>
+                    {!u.is_active
+                      ? <span className="badge badge-blocked">Bloklangan</span>
+                      : u.must_change_password
+                        ? <span className="badge badge-pending">Kirish Kutilmoqda</span>
+                        : <span className="badge badge-active">Faol</span>
+                    }
+                  </td>
+                  <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-muted)' }}>
+                    {u.created_at ? new Date(u.created_at).toLocaleDateString('uz-UZ') : '—'}
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', gap: 6 }}>
+                      <button className="btn btn-secondary btn-sm" title="Parolni yangilash"
+                        onClick={() => { setResetModal(u); setResetPassword(genPassword()) }}>
+                        <RefreshCw size={12} />
+                      </button>
+                      <button className={`btn btn-sm ${u.is_active ? 'btn-danger' : 'btn-success'}`}
+                        title={u.is_active ? 'Bloklash' : 'Faollashtirish'}
+                        onClick={() => handleToggle(u.id)}>
+                        {u.is_active ? <PowerOff size={12} /> : <Power size={12} />}
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+            {filtered.length === 0 && (
+              <tr><td colSpan={6} style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>
+                Xodimlar topilmadi
+              </td></tr>
+            )}
+          </tbody>
+        </table>
+      )}
+
+      {!loading && (
+        <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border)', fontSize: 12, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+          Jami {total} xodimdan {filtered.length} tasi ko'rsatilmoqda
+        </div>
+      )}
+    </div>
+  )
+
+  const AuditBlock = () => (
+    <div className="glass" style={{ padding: 0, overflow: 'hidden' }}>
+      <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
+        <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--on-surface)' }}>Audit Jurnali</h2>
+        <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
+          Tizimdagi barcha xavfsizlik hodisalari va foydalanuvchi harakatlari
+        </p>
+      </div>
+      <div style={{ padding: '8px 20px' }} className="timeline">
+        {auditLogs.slice(0, view === 'audit' ? 50 : 10).map(log => {
+          const { icon, bg } = auditIcon(log.action)
+          return (
+            <div key={log.id} className="timeline-item">
+              <div className="timeline-icon" style={{ background: bg }}>{icon}</div>
+              <div className="timeline-body">
+                <div className="timeline-title">
+                  Xodim ID: {log.actor_id || '—'} —{' '}
+                  <span style={{ color: 'var(--on-surface-variant)' }}>{log.details || log.action}</span>
+                </div>
+                <div className="timeline-meta">
+                  {new Date(log.timestamp).toLocaleString('uz-UZ')}
+                  {log.ip && <> · IP: {log.ip}</>}
+                </div>
+              </div>
+            </div>
+          )
+        })}
+        {auditLogs.length === 0 && !loading && (
+          <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
+            Audit yozuvlari mavjud emas
+          </div>
+        )}
+      </div>
+    </div>
+  )
+
+  const SettingsBlock = () => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Security Card */}
+      <div className="glass" style={{ padding: 24 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20 }}>
+          <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(37,99,235,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
+            <Shield size={20} />
+          </div>
+          <div>
+            <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--on-surface)' }}>Xavfsizlik Sozlamalari</h2>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>Tizim xavfsizligi va parol siyosati</p>
+          </div>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {[
+            { icon: <Key size={15} />, label: 'Parol eskirish muddati', value: '90 kun' },
+            { icon: <Bell size={15} />, label: 'Sessiya vaqti', value: '8 soat (HttpOnly Cookie)' },
+            { icon: <Shield size={15} />, label: 'Audit jurnali', value: 'Yoqilgan' },
+          ].map((item, i) => (
+            <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', background: 'var(--surface-low)', borderRadius: 10, border: '1px solid var(--border)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--on-surface-variant)' }}>
+                {item.icon} <span style={{ fontSize: 13 }}>{item.label}</span>
+              </div>
+              <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--on-surface)', fontFamily: 'var(--font-mono)' }}>{item.value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      {/* Stats mini */}
+      <div className="glass" style={{ padding: 24 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+          <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(78,222,163,0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--success)' }}>
+            <Users size={20} />
+          </div>
+          <div>
+            <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--on-surface)' }}>Tizim Holati</h2>
+            <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>Joriy foydalanuvchilar statistikasi</p>
+          </div>
+        </div>
+        <div className="grid-4">
+          <StatCard icon={<Users size={18} />} label="Jami" value={total} />
+          <StatCard icon={<LayoutDashboard size={18} />} label="Faol" value={active} color="var(--success)" />
+          <StatCard icon={<PowerOff size={18} />} label="Bloklangan" value={blocked} color="var(--danger)" />
+          <StatCard icon={<FileText size={18} />} label="Kutilmoqda" value={pending} color="var(--warning)" />
+        </div>
+      </div>
+    </div>
+  )
+
   return (
     <div className="animate-fade" style={{ maxWidth: 1100, margin: '0 auto' }}>
       {/* ─── Page Header ─── */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>
         <div>
-          <h1 className="page-title">Boshqaruv Paneli</h1>
-          <p className="page-subtitle">Xodimlar ma'lumotlari va tizim faolligi</p>
+          <h1 className="page-title">{pageTitle}</h1>
+          <p className="page-subtitle">{pageSub}</p>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-secondary btn-sm" onClick={fetchData}><RefreshCw size={14} /></button>
-          <button id="add-employee-btn" className="btn btn-primary" onClick={() => setShowCreate(true)}>
-            <Plus size={15} /> Yangi Xodim
-          </button>
+          {(view === 'home' || view === 'employees') && (
+            <button id="add-employee-btn" className="btn btn-primary" onClick={() => setShowCreate(true)}>
+              <Plus size={15} /> Yangi Xodim
+            </button>
+          )}
         </div>
       </div>
 
       {error && <div className="alert alert-error" style={{ marginBottom: 16 }}><AlertCircle size={14} /> {error}</div>}
 
-      {/* ─── Stats ─── */}
-      <div className="grid-4" style={{ marginBottom: 28 }}>
-        <StatCard icon={<Users size={18} />} label="Jami Xodimlar" value={total} />
-        <StatCard icon={<LayoutDashboard size={18} />} label="Faol Xodimlar" value={active} color="var(--success)" />
-        <StatCard icon={<PowerOff size={18} />} label="Bloklangan" value={blocked} color="var(--danger)" />
-        <StatCard icon={<FileText size={18} />} label="Kirish Kutilmoqda" value={pending} color="var(--warning)" />
-      </div>
-
-      {/* ─── Employees Section ─── */}
-      <div className="glass" style={{ padding: 0, overflow: 'hidden', marginBottom: 28 }}>
-        {/* Table header row */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
-          <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--on-surface)' }}>Xodimlar Ro'yxati</h2>
-          <div className="chip-group">
-            {[
-              { key: 'all',     label: 'Hammasi' },
-              { key: 'active',  label: 'Faol' },
-              { key: 'blocked', label: 'Bloklangan' },
-              { key: 'pending', label: 'Kirish Kutilmoqda' },
-            ].map(f => (
-              <button key={f.key} className={`chip ${filter === f.key ? 'active' : ''}`} onClick={() => setFilter(f.key)}>
-                {f.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {loading ? (
-          <div style={{ padding: 40, textAlign: 'center' }}><span className="loader" /></div>
-        ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Xodim ID</th>
-                <th>Ism Familiya</th>
-                <th>Lavozim</th>
-                <th>Holat</th>
-                <th>Qo'shilgan Sana</th>
-                <th>Amallar</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map(u => {
-                const initials = (u.full_name || 'X').split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2)
-                return (
-                  <tr key={u.id}>
-                    <td><span className="emp-id">{u.employee_id}</span></td>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <div className="avatar" style={{ width: 30, height: 30, fontSize: 11 }}>{initials}</div>
-                        <span style={{ fontWeight: 500, color: 'var(--on-surface)' }}>{u.full_name}</span>
-                      </div>
-                    </td>
-                    <td>{u.department || '—'}</td>
-                    <td>
-                      {!u.is_active
-                        ? <span className="badge badge-blocked">Bloklangan</span>
-                        : u.must_change_password
-                          ? <span className="badge badge-pending">Kirish Kutilmoqda</span>
-                          : <span className="badge badge-active">Faol</span>
-                      }
-                    </td>
-                    <td style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-muted)' }}>
-                      {u.created_at ? new Date(u.created_at).toLocaleDateString('uz-UZ') : '—'}
-                    </td>
-                    <td>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <button className="btn btn-secondary btn-sm" title="Parolni yangilash"
-                          onClick={() => { setResetModal(u); setResetPassword(genPassword()) }}>
-                          <RefreshCw size={12} />
-                        </button>
-                        <button className={`btn btn-sm ${u.is_active ? 'btn-danger' : 'btn-success'}`}
-                          title={u.is_active ? 'Bloklash' : 'Faollashtirish'}
-                          onClick={() => handleToggle(u.id)}>
-                          {u.is_active ? <PowerOff size={12} /> : <Power size={12} />}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-              {filtered.length === 0 && (
-                <tr><td colSpan={6} style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>
-                  Xodimlar topilmadi
-                </td></tr>
-              )}
-            </tbody>
-          </table>
-        )}
-
-        {!loading && (
-          <div style={{ padding: '12px 20px', borderTop: '1px solid var(--border)', fontSize: 12, color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-            Jami {total} xodimdan {filtered.length} tasi ko'rsatilmoqda
-          </div>
-        )}
-      </div>
-
-      {/* ─── Audit Journal ─── */}
-      <div className="glass" style={{ padding: 0, overflow: 'hidden' }}>
-        <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
-          <h2 style={{ fontSize: 16, fontWeight: 700, color: 'var(--on-surface)' }}>Audit Jurnali</h2>
-          <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
-            Tizimdagi barcha xavfsizlik hodisalari va foydalanuvchi harakatlari
-          </p>
-        </div>
-        <div style={{ padding: '8px 20px' }} className="timeline">
-          {auditLogs.slice(0, 10).map(log => {
-            const { icon, bg } = auditIcon(log.action)
-            return (
-              <div key={log.id} className="timeline-item">
-                <div className="timeline-icon" style={{ background: bg }}>{icon}</div>
-                <div className="timeline-body">
-                  <div className="timeline-title">
-                    Xodim ID: {log.actor_id || '—'} —{' '}
-                    <span style={{ color: 'var(--on-surface-variant)' }}>{log.details || log.action}</span>
-                  </div>
-                  <div className="timeline-meta">
-                    {new Date(log.timestamp).toLocaleString('uz-UZ')}
-                    {log.ip && <> · IP: {log.ip}</>}
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-          {auditLogs.length === 0 && !loading && (
-            <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>
-              Audit yozuvlari mavjud emas
-            </div>
-          )}
-        </div>
-      </div>
+      {/* ─── View Content ─── */}
+      {view === 'home' && (
+        <>
+          <StatsBlock />
+          <EmployeesBlock />
+          <AuditBlock />
+        </>
+      )}
+      {view === 'employees' && (
+        <>
+          <StatsBlock />
+          <EmployeesBlock />
+        </>
+      )}
+      {view === 'audit' && <AuditBlock />}
+      {view === 'settings' && <SettingsBlock />}
 
       {/* ─── CREATE USER MODAL ─── */}
       {showCreate && (

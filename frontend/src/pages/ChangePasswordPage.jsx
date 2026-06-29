@@ -46,13 +46,29 @@ export default function ChangePasswordPage() {
     if (!allRulesOk) { setError("Parol talablarni bajarmagani"); return }
     setLoading(true)
     try {
+      // 1. Parolni o'zgartirish
       await api.post('/auth/change-password', {
         current_password: form.current_password,
         new_password: form.new_password,
       })
-      const updatedUser = { ...user, must_change_password: false }
-      localStorage.setItem('user', JSON.stringify(updatedUser))
-      navigate('/dashboard')
+
+      // 2. /auth/me orqali yangi foydalanuvchi ma'lumotlarini olish
+      const meRes = await api.get('/auth/me')
+      const freshUser = {
+        id: meRes.data.id,
+        full_name: meRes.data.full_name,
+        role: meRes.data.role,
+        must_change_password: false,
+        onboarding_completed: meRes.data.onboarding_completed,
+      }
+      localStorage.setItem('user', JSON.stringify(freshUser))
+
+      // 3. Role ga qarab yo'naltirish
+      if (freshUser.role === 'admin') {
+        navigate('/admin/users')
+      } else {
+        navigate('/dashboard')
+      }
     } catch (err) {
       setError(err.response?.data?.detail || "Parolni o'zgartirishda xatolik")
     } finally {

@@ -10,15 +10,23 @@ import CertificatePage    from './pages/CertificatePage.jsx'
 import UserManagement     from './pages/UserManagement.jsx'
 import Layout             from './components/Layout.jsx'
 
-const getUser            = () => JSON.parse(localStorage.getItem('user') || '{}')
-const isLoggedIn         = () => !!localStorage.getItem('user')
-const isAdmin            = () => getUser()?.role === 'admin'
-const mustChangePassword = () => getUser()?.must_change_password === true
+const getUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem('user') || '{}')
+  } catch {
+    return {}
+  }
+}
+const isLoggedIn = () => !!localStorage.getItem('user')
+const isAdmin    = () => getUser().role === 'admin'
+const mustChangePassword = () => getUser().must_change_password === true
 
 function PrivateRoute({ children }) {
   if (!isLoggedIn()) return <Navigate to="/login" replace />
-  if (mustChangePassword() && window.location.pathname !== '/change-password')
+  const user = getUser()
+  if (user.must_change_password && window.location.pathname !== '/change-password') {
     return <Navigate to="/change-password" replace />
+  }
   return children
 }
 

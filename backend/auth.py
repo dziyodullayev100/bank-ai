@@ -18,7 +18,7 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 45
 from models import User
 
 pwd_context = CryptContext(
-    schemes=["pbkdf2_sha256", "sha256_crypt"], 
+    schemes=["pbkdf2_sha256", "bcrypt", "sha256_crypt"],
     deprecated=["sha256_crypt"]
 )
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")

@@ -39,10 +39,13 @@ async def startup_event():
 
     db = SessionLocal()
     try:
-        # ── Super Admin seed ─────────────────────────────────────────
-        if not db.query(User).filter(User.role == "admin").first():
-            admin_username = os.getenv("SUPERADMIN_USERNAME", "admin")
-            admin_password = os.getenv("SUPERADMIN_PASSWORD", "ChangeMe123!")
+        # ── Super Admin seed / sync ──────────────────────────────────
+        admin_username = os.getenv("SUPERADMIN_USERNAME", "admin")
+        admin_password = os.getenv("SUPERADMIN_PASSWORD", "ChangeMe123!")
+        
+        admin = db.query(User).filter(User.role == "admin").first()
+        
+        if not admin:
             super_admin = User(
                 employee_id=admin_username,
                 full_name="Super Admin",
@@ -53,8 +56,15 @@ async def startup_event():
             )
             db.add(super_admin)
             db.commit()
-            print(f"[SEED] Super Admin yaratildi: {admin_username} / {admin_password}")
-            print("[SEED] Birinchi kirishda parolni o'zgartiring!")
+            print(f"[SEED] Super Admin yaratildi: {admin_username}")
+        else:
+            # 🔄 SYNC: Parol .env bilan mos kelmasa yangilaymiz (masalan, foydalanuvchi .env'da o'zgartirgan bo'lsa)
+            from auth import verify_password
+            if not verify_password(admin_password, admin.hashed_password):
+                admin.hashed_password = get_password_hash(admin_password)
+                admin.employee_id = admin_username # ID ham o'zgargan bo'lishi mumkin
+                db.commit()
+                print(f"[SYNC] Super Admin paroli yangilandi (.env bo'yicha)")
 
         # ── Demo modullar seed ────────────────────────────────────────
         if db.query(Module).count() == 0:
