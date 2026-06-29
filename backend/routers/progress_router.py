@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from typing import List
-from datetime import datetime
+from datetime import datetime, timezone
 
 from database import get_db
 from models import User, Progress, Module
@@ -58,7 +58,7 @@ def complete_module(module_id: int, current_user: User = Depends(get_current_use
 
     prog.status = "completed"
     prog.completion_percentage = 100
-    prog.completed_at = datetime.utcnow()
+    prog.completed_at = datetime.now(timezone.utc)
 
     current_module = db.query(Module).filter(Module.id == module_id).first()
     next_module = None
@@ -78,7 +78,7 @@ def complete_module(module_id: int, current_user: User = Depends(get_current_use
     completed_count = db.query(Progress).filter(Progress.user_id == user.id, Progress.status == "completed").count() + 1
     if completed_count >= all_modules:
         user.onboarding_completed = True
-        user.certificate_issued_at = datetime.utcnow()
+        user.certificate_issued_at = datetime.now(timezone.utc)
 
     db.commit()
     return {"message": "Modul muvaffaqiyatli yakunlandi!", "next_module_unlocked": next_module.id if next_module else None}

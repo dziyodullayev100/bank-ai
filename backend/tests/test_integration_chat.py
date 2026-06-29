@@ -22,8 +22,7 @@ class TestChatSessionFlow:
         mock_response = MagicMock()
         mock_response.raise_for_status = MagicMock()
         mock_response.json = MagicMock(return_value={"answer": "Test javob", "source_document": None})
-        mock_post.return_value.__aenter__ = MagicMock(return_value=mock_response)
-        mock_post.return_value.__aexit__ = MagicMock(return_value=False)
+        mock_post.return_value = mock_response
 
         resp = self._send_message(client, employee_headers, "KYC nima?")
         assert resp.status_code == 200
@@ -38,8 +37,7 @@ class TestChatSessionFlow:
         mock_response = MagicMock()
         mock_response.raise_for_status = MagicMock()
         mock_response.json = MagicMock(return_value={"answer": "Test javob", "source_document": None})
-        mock_post.return_value.__aenter__ = MagicMock(return_value=mock_response)
-        mock_post.return_value.__aexit__ = MagicMock(return_value=False)
+        mock_post.return_value = mock_response
 
         # Birinchi xabar — sessiya ochiladi
         r1 = self._send_message(client, employee_headers, "Salom")
@@ -57,8 +55,7 @@ class TestChatSessionFlow:
         mock_response = MagicMock()
         mock_response.raise_for_status = MagicMock()
         mock_response.json = MagicMock(return_value={"answer": "AI javob", "source_document": None})
-        mock_post.return_value.__aenter__ = MagicMock(return_value=mock_response)
-        mock_post.return_value.__aexit__ = MagicMock(return_value=False)
+        mock_post.return_value = mock_response
 
         # Sessiya ochish
         r = self._send_message(client, employee_headers, "Birinchi savol")

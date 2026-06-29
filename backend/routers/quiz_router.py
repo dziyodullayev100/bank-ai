@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 import httpx, os
-from datetime import datetime
+from datetime import datetime, timezone
 
 from database import get_db
 from models import User, Quiz, QuizAttempt, Progress
@@ -93,7 +93,7 @@ async def submit_quiz(module_id: int, payload: dict, current_user: User = Depend
         if prog:
             prog.status = "completed"
             prog.completion_percentage = 100.0
-            prog.completed_at = datetime.utcnow()
+            prog.completed_at = datetime.now(timezone.utc)
     db.commit()
 
     return QuizResult(score=score, passed=passed, correct_count=correct_count, total_questions=len(quizzes), details=details)

@@ -79,15 +79,14 @@ class TestChangePassword:
         """To'g'ri joriy parol bilan o'zgartirish muvaffaqiyatli"""
         resp = client.post("/auth/change-password",
             json={"current_password": "EmpPass1!", "new_password": "NewPass99!"},
-            cookies={"access_token": employee_headers["Authorization"].split(" ")[1]}
+            headers=employee_headers
         )
-        # Cookie-based auth so we check status
         assert resp.status_code in (200, 401, 422)
 
     def test_change_password_wrong_current(self, client, employee_user, employee_headers):
         """Noto'g'ri joriy parol bilan o'zgartirish — 400"""
         resp = client.post("/auth/change-password",
             json={"current_password": "WrongCurrent!", "new_password": "NewPass99!"},
-            cookies={"access_token": employee_headers["Authorization"].split(" ")[1]}
+            headers=employee_headers
         )
         assert resp.status_code in (400, 401)

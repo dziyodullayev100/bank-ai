@@ -1,4 +1,5 @@
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel
+from pydantic.config import ConfigDict
 from typing import Optional, List, Dict, Any, Literal
 from datetime import datetime
 
@@ -33,18 +34,17 @@ class UserCreateByAdmin(BaseModel):
 
 
 class UserCreateResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     employee_id: str
     full_name: str
-    temporary_password: str   # FAQAT bir marta javobda ko'rsatiladi!
+    temporary_password: str
     must_change_password: bool
-
-    class Config:
-        from_attributes = True
 
 
 class PasswordResetByAdmin(BaseModel):
-    new_temporary_password: str   # Admin qo'lda kiritadi
+    new_temporary_password: str
 
 
 class ToggleStatusResponse(BaseModel):
@@ -54,6 +54,8 @@ class ToggleStatusResponse(BaseModel):
 
 
 class UserAdminView(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     employee_id: str
     full_name: str
@@ -64,11 +66,10 @@ class UserAdminView(BaseModel):
     onboarding_completed: bool
     created_at: datetime
 
-    class Config:
-        from_attributes = True
-
 
 class AuditLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     actor_id: Optional[int]
     action: str
@@ -76,12 +77,11 @@ class AuditLogOut(BaseModel):
     timestamp: datetime
     details: Optional[str]
 
-    class Config:
-        from_attributes = True
-
 
 # ---- Legacy (boshqa routerlar uchun saqlab qolindi) ----
 class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     employee_id: str
     full_name: str
@@ -91,9 +91,6 @@ class UserOut(BaseModel):
     must_change_password: bool
     onboarding_completed: bool
     created_at: datetime
-
-    class Config:
-        from_attributes = True
 
 
 # ---- Assessment Schemas ----
@@ -120,14 +117,13 @@ class AssessmentResult(BaseModel):
 
 # ---- Progress Schemas ----
 class ProgressOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     module_id: int
     module_title: str
     status: str
     completion_percentage: float
     completed_at: Optional[datetime]
-
-    class Config:
-        from_attributes = True
 
 
 class DashboardStats(BaseModel):
@@ -160,7 +156,7 @@ class QuizQuestion(BaseModel):
 
 class QuizSubmit(BaseModel):
     module_id: int
-    answers: Dict[int, str]   # {question_id: selected_answer}
+    answers: Dict[int, str]
 
 
 class QuizResult(BaseModel):
@@ -173,6 +169,8 @@ class QuizResult(BaseModel):
 
 # ---- Module Schemas ----
 class ModuleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     title: str
     title_uz: Optional[str]
@@ -181,6 +179,3 @@ class ModuleOut(BaseModel):
     order_index: int
     duration_minutes: int
     is_active: bool
-
-    class Config:
-        from_attributes = True
