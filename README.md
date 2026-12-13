@@ -1,58 +1,61 @@
-# Bank AI Onboarding Coach — Stitch v2 (Obsidian Glass)
+# Bank AI Onboarding Coach
 
-Bu loyiha bank xodimlarini onboarding (o'rganish) jarayonini avtomatlashtirish va AI yordamida o'qitish uchun mo'ljallangan.
+A full-stack MVP that helps new bank employees and customers go through onboarding with the help of an AI assistant. The assistant answers questions based on the bank's internal documents using Retrieval-Augmented Generation (RAG) and the Claude API.
 
----
+## Features
 
-## ✨ Yangi Dizayn: Obsidian Glass (Stitch v2)
+- **RAG-based AI assistant**: answers questions using documents from the `documents/` folder instead of guessing
+- **Admin panel** (HEMIS-style): user management and onboarding control
+- **Audit log**: all important user actions are tracked
+- **Security hardening**: 7-module security audit completed, 74 deprecation and runtime warnings fixed
+- **Uzbek UI** with dark/light mode (Obsidian Glass design)
 
-Loyiha premium darajadagi **Obsidian Glass** dizayn tizimi bilan to'liq yangilandi:
-- **Glassmorphism:** Shaffof interfeys, "shisha" effektlari va blur backdrop.
-- **Dark/Light Mode:** Avtomatik saqlanadigan mavzular (Persisted in localStorage).
-- **Uzbek Localization:** Barcha UI elementlari to'liq o'zbek tiliga o'girildi.
-- **Micro-animations:** Obsidian Glow va ambient yoritish effektlari.
+## Tech stack
 
----
+| Layer | Technology |
+|---|---|
+| Frontend | React, Vite |
+| Backend | FastAPI (Python 3.10+), SQLAlchemy, SQLite |
+| AI service | Claude API, RAG |
+| DevOps | Docker, Docker Compose |
 
-## 🛠️ Texnologiyalar
+## How the RAG assistant works
 
-- **Frontend:** React + Vite, Obsidian Glass CSS Framework.
-- **Backend:** FastAPI (Python 3.10+), SQLAlchemy (SQLite).
-- **AI Engine:** RAG (Retrieval-Augmented Generation) so'rovlar bazasi.
-- **Audit Logs:** Xavfsizlik uchun barcha xatti-harakatlarni kuzatish.
+1. Documents in `documents/` are split into chunks: [TODO: chunk size, e.g. 500 tokens, overlap 50]
+2. Chunks are indexed for search: [TODO: embeddings or keyword search? which library?]
+3. For each question, the most relevant chunks are retrieved: [TODO: top-k]
+4. The question and the retrieved chunks are sent to the Claude API with a prompt that tells the model to answer only from the given context.
+5. The answer is returned to the user.
 
----
+## Architecture
 
-## 🚀 Ishga tushirish
+    frontend/     React + Vite UI
+    backend/      FastAPI: auth, users, database, audit log
+    ai_service/   RAG pipeline and Claude API calls
+    documents/    Sample documents for the assistant
 
-### 🐳 Docker orqali (tavsiya qilinadi)
-1. Docker Desktop ishga tushiring.
-2. Terminalda:
-   ```bash
-   docker-compose up
-   ```
+## Getting started
 
-### 💻 Lokal (Docker-siz)
-1. `start.bat` faylini ikki marta bosing.
+### Docker (recommended)
 
----
+    cp .env.example .env      # add your ANTHROPIC_API_KEY
+    docker-compose up --build
 
-## 🔑 Kirish Ma'lumotlari
+### Windows without Docker
 
-Birinchi marotaba kirish uchun (admin sifatida):
-- **User ID:** `admin`
-- **Parol:** `ChangeMe123!`
+Run `start.bat` (or `start.ps1`).
 
-*Eslatma: Birinchi kirganingizda tizim parolni o'zgartirishni talab qiladi.*
+## Demo login
 
----
+> Demo account for local testing only. Change the password on first login.
 
-## 🏗️ Arxitektura
+- User ID: `admin`
+- Password: `ChangeMe123!`
 
-1. `frontend/` — Obsidian Glass UI.
-2. `backend/` — Asosiy mantiq, Auth va Ma'lumotlar bazasi.
-3. `ai_service/` — RAG va AI modullari.
-4. `documents/` — Bank ichki hujjatlari (AI o'rganishi uchun).
+## Screenshots
 
----
-© 2026 Bank AI Onboarding Project. Barcha huquqlar himoyalangan.
+[TODO: add 2-3 screenshots: login, admin panel, AI chat]
+
+## Author
+
+Doston Ziyodullayev: [LinkedIn](https://linkedin.com/in/doston-ziyodullayev) | [GitHub](https://github.com/dziyodullayev100)
